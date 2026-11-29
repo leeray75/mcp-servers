@@ -25,6 +25,10 @@ Goose --HTTP (+Bearer if a token is set)--> 127.0.0.1:8768 (host) -> :8000 gatew
                                                                             self-hosted Firecrawl API
 ```
 
+The "self-hosted Firecrawl API" at the end of that chain is a **separate compose project living in WSL2** at
+`/home/leeray/services/firecrawl` (upstream `github.com/firecrawl/firecrawl`, project `firecrawl`). Its compose files and a
+sanitized `.env.example` are kept in [`firecrawl-api/`](firecrawl-api/README.md) as a reference copy.
+
 One container, two Node processes (plus an in-process API filter) started by `src/main.mjs` (supervisor):
 
 - `firecrawl-mcp` (lockfile-pinned) on `127.0.0.1:3000`, inside the container only, never published.
@@ -109,10 +113,35 @@ and add the `headers:` block above to Goose. With a token set, unauthenticated `
 
 - [ ] `scripts/status.sh`: running, healthy, network present; `docker ps` shows `127.0.0.1:8768->8000/tcp`.
 - [ ] `scripts/smoke.sh` passes (health, 401 without token when a token is set, `initialize` -> `serverInfo`, `tools/list` has `firecrawl_scrape`, live scrape, live search, abort then health).
-- [ ] `firecrawl-api` logs show the scrape request.
+- [ ] `firecrawl-api` logs show the scrape request (`docker compose logs api` in `/home/leeray/services/firecrawl`).
+- [ ] `firecrawl-api/` copies still match the live stack (refresh recipe in `firecrawl-api/README.md`; `.env.example` carries no real secret).
 - [ ] Goose config backed up, `firecrawl-local` disabled, new Goose session lists the `firecrawl_*` tools and a scrape works.
 - [ ] No Goose-spawned `npx firecrawl-mcp` process remains.
 - [ ] `scripts/logs.sh --no-follow` contains no token.
+
+## The self-hosted Firecrawl API (`firecrawl-api/`)
+
+This server only proxies; the API it calls is the self-hosted Firecrawl stack, deployed **outside this repository**:
+
+| | |
+|---|---|
+| Live stack (WSL2 Ubuntu) | `/home/leeray/services/firecrawl` - run `docker compose` there, never here |
+| Compose project / network | `firecrawl` / `firecrawl_backend` (declared `external: true` in `docker-compose.yml` here) |
+| API endpoint | `http://api:3002` on that network; published as `127.0.0.1:3002` on the host |
+| Other containers | `playwright-service`, `redis`, `rabbitmq`, `nuq-postgres`, `foundationdb` |
+
+`firecrawl-api/` holds verbatim copies of the stack's `docker-compose.yaml` and `docker-compose.override.yaml` plus a
+redacted `.env.example`, so the API side can be reviewed, diffed and restored from here. It is **documentation, not a
+deployment**: `build: apps/api` and the `fdb-cluster-file` volume resolve only inside the upstream checkout, and the real
+secrets stay in the live stack's `.env` (never copy them into this repo). Refresh recipe and container map:
+[`firecrawl-api/README.md`](firecrawl-api/README.md).
+
+To bring the stack up after a WSL restart, before `scripts/start.sh` (which fails with a clear message if the
+`firecrawl_backend` network is missing):
+
+```bash
+cd /home/leeray/services/firecrawl && docker compose up -d && docker compose ps
+```
 
 ## Open caveats
 

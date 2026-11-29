@@ -14,6 +14,7 @@ Docker (WSL2), pointed at the self-hosted Firecrawl API (`http://api:3002` on th
 behind a gateway on 127.0.0.1:8768 with OPTIONAL bearer auth (off by default, amendment 1: loopback-only, startup warning; set `MCP_AUTH_TOKEN` to enforce 401s). It replaces Goose's stdio `firecrawl-local` extension (EPIPE crashes).
 It mirrors `../sports-mcp-server` (layout, scripts, security posture). `docs/SPEC.md` is authoritative; `README.md` covers
 operation; `docs/reports/implementation-report.md` records what was built and verified; the search filter (Amendment 2) is recorded in `docs/reports/search-filter/` with its spec in `docs/SPEC-search-filter.md`. Goose's config is never edited here.
+`firecrawl-api/` is a documentation-only reference copy of the upstream Firecrawl stack this server calls (its compose files plus a redacted `.env.example`); the live stack runs in WSL2, not from this folder.
 
 ## Commands
 
@@ -33,9 +34,18 @@ operation; `docs/reports/implementation-report.md` records what was built and ve
   child bound to 127.0.0.1:3000, `FIRECRAWL_API_URL` pointed at the filter unless `API_FILTER_ENABLED=false`), waits for readiness, redacts child output, exits non-zero if the child dies, graceful on SIGTERM.
 - `tests/fake-child.mjs` - fake MCP child used by gateway tests.
 
+## The other side of the wire (`firecrawl-api/`)
+
+The API this server proxies to is the self-hosted Firecrawl stack, deployed in WSL2 at `/home/leeray/services/firecrawl`
+(compose project `firecrawl`, network `firecrawl_backend`, API at `http://api:3002`). It is not built or run from here.
+`firecrawl-api/` keeps verbatim copies of its `docker-compose.yaml` and `docker-compose.override.yaml` and a **redacted**
+`.env.example` for review, diffing and restore; `firecrawl-api/README.md` has the container map and refresh recipe.
+
 ## Invariants to preserve
 
 - Published port is `127.0.0.1` only; the child port 3000 is never published; the container joins `firecrawl_backend` (external).
+- `firecrawl-api/` stays a reference copy: compose files verbatim, secrets redacted to `replace-me*` placeholders. The live stack's real
+  `.env` (`/home/leeray/services/firecrawl/.env`) is never copied into this repo, and `docker compose` is never run from `firecrawl-api/`.
 - Auth off is the default; the Authorization header is stripped either way. Token and API key never appear in logs, URLs, error bodies or the child's environment (the token is not passed to the child).
 - The API filter binds 127.0.0.1 only (never published, port 3001 is container-internal); the upstream `firecrawl-mcp` stays pinned and unpatched (fix the request in the filter, not in `node_modules`).
 - Zero runtime dependencies in `src/` besides Node built-ins; `firecrawl-mcp` stays pinned exactly in `package.json` and the lockfile;

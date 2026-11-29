@@ -1,0 +1,24 @@
+# Local hardening, kept out of the upstream compose file so `git pull`/checkout stay clean.
+# !override REPLACES the api ports list instead of merging with it. Without it Docker would
+# publish 3002 on every interface (0.0.0.0), and authentication is disabled.
+# restart: unless-stopped makes the stack come back when Docker starts with WSL.
+# foundationdb-init is a one-shot job and keeps its upstream restart: "no".
+services:
+  api:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:3002:3002"
+  playwright-service:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped
+  rabbitmq:
+    restart: unless-stopped
+    # RabbitMQ takes ~20s to boot; upstream start_period (5s) + 3 retries lets compose
+    # declare it unhealthy before it is ready, which blocks api from starting.
+    healthcheck:
+      start_period: 60s
+  nuq-postgres:
+    restart: unless-stopped
+  foundationdb:
+    restart: unless-stopped
