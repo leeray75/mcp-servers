@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
   `firecrawl_search`. All other requests stream through unchanged.
 - `API_FILTER_ENABLED` (default `true`) and `API_FILTER_PORT` (default `3001`) settings.
 - Live search step in `scripts/smoke.sh`.
+- `firecrawl-api/`: documentation-only reference copy of the self-hosted Firecrawl stack this server proxies to - verbatim
+  `docker-compose.yaml` and `docker-compose.override.yaml` from the live stack (`/home/leeray/services/firecrawl` in WSL2), a
+  `.env.example` with the real `POSTGRES_PASSWORD` redacted to a `replace-me*` placeholder, and a `README.md` with the container
+  map, WSL operate commands, refresh recipe and caveats. No behavior change; `README.md` and `CLAUDE.md` now point to it.
 
 ### Changed
 
